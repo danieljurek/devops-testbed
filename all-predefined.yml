@@ -1,19 +1,43 @@
-# trigger: 
-#   branches:
-#     include:
-#       - main
+# Node 20 removal test: do ms-devlabs tasks that declare only Node20_1/Node16
+# handlers (TfxInstaller@5, PackageAzureDevOpsExtension@5) still run?
+trigger: none
+pr: none
 
-pr:
-  branches:
-    include:
-      - main
+variables:
+  TfxVersion: 0.23.x
 
 jobs:
-  - job: linux
+  - job: baseline_azsdk_pool
+    displayName: Baseline (azsdk-pool, Node 20 present)
     pool:
       name: azsdk-pool
       demands: ImageOverride -equals ubuntu-24.04
-
     steps:
-    - pwsh: Get-Module -ListAvailable | Format-Table
-      displayName: List modules
+      - template: node20-test-steps.yml
+
+  - job: baseline_hosted
+    displayName: Baseline (Microsoft-hosted, Node 20 present)
+    pool:
+      vmImage: ubuntu-24.04
+    steps:
+      - template: node20-test-steps.yml
+
+  - job: node20_removed
+    displayName: Node 20 + 16 runners removed
+    pool:
+      vmImage: ubuntu-24.04
+    steps:
+      - template: node20-test-steps.yml
+        parameters:
+          RemoveLegacyRunners: true
+
+  - job: node20_removed_restrict_eol
+    displayName: Node 20 + 16 removed, AGENT_RESTRICT_EOL_NODE_VERSIONS=true
+    pool:
+      vmImage: ubuntu-24.04
+    variables:
+      AGENT_RESTRICT_EOL_NODE_VERSIONS: true
+    steps:
+      - template: node20-test-steps.yml
+        parameters:
+          RemoveLegacyRunners: true

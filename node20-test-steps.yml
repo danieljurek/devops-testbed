@@ -1,0 +1,46 @@
+parameters:
+  - name: RemoveLegacyRunners
+    type: boolean
+    default: false
+
+steps:
+  - pwsh: |
+      Write-Host "Agent.Version: $(Agent.Version)"
+      Get-ChildItem "$(Agent.HomeDirectory)/externals" -Directory | ForEach-Object {
+        $node = Join-Path $_.FullName 'bin/node'
+        $v = if (Test-Path $node) { & $node --version } else { '-' }
+        Write-Host ("{0,-12} {1}" -f $_.Name, $v)
+      }
+    displayName: Agent version and bundled Node runners
+
+  - ${{ if parameters.RemoveLegacyRunners }}:
+    - pwsh: |
+        foreach ($d in 'node20_1', 'node16', 'node10', 'node') {
+          $p = "$(Agent.HomeDirectory)/externals/$d"
+          if (Test-Path $p) { Remove-Item -Recurse -Force $p; Write-Host "Removed $p" }
+        }
+        Get-ChildItem "$(Agent.HomeDirectory)/externals" -Directory | Select-Object -ExpandProperty Name
+      displayName: Simulate Node 20 removal (delete legacy runners)
+
+  - task: TfxInstaller@5
+    displayName: TfxInstaller@5
+    inputs:
+      version: $(TfxVersion)
+
+  - pwsh: |
+      New-Item -ItemType Directory -Force ext | Out-Null
+      @{
+        manifestVersion = 1; id = 'node20-test'; publisher = 'djurek-test'; version = '0.0.1'
+        name = 'Node 20 test'; description = 'test'; categories = @('Azure Pipelines')
+        targets = @(@{ id = 'Microsoft.VisualStudio.Services' })
+      } | ConvertTo-Json -Depth 5 | Set-Content ext/vss-extension.json
+      Get-Content ext/vss-extension.json
+    displayName: Write test manifest
+    condition: always()
+
+  - task: PackageAzureDevOpsExtension@5
+    displayName: PackageAzureDevOpsExtension@5
+    condition: always()
+    inputs:
+      rootFolder: ext
+      outputPath: $(Build.ArtifactStagingDirectory)
