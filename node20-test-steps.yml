@@ -33,7 +33,13 @@ steps:
         manifestVersion = 1; id = 'node20-test'; publisher = 'djurek-test'; version = '0.0.1'
         name = 'Node 20 test'; description = 'test'; categories = @('Azure Pipelines')
         targets = @(@{ id = 'Microsoft.VisualStudio.Services' })
-      } | ConvertTo-Json -Depth 5 | Set-Content ext/vss-extension.json
+        files = @(@{ path = 'hub.html'; addressable = $true })
+        contributions = @(@{
+          id = 'test-hub'; type = 'ms.vss-web.hub'; targets = @('ms.vss-code-web.code-hub-group')
+          properties = @{ name = 'Node 20 test'; uri = 'hub.html' }
+        })
+      } | ConvertTo-Json -Depth 6 | Set-Content ext/vss-extension.json
+      Set-Content ext/hub.html '<html></html>'
       Get-Content ext/vss-extension.json
     displayName: Write test manifest
     condition: always()
